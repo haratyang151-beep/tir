@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Тир</title>
+<style>
+:root{--bg:#f3e9d2;--ink:#2b1a12;--card:#fff8e8;--accent:#c8321f;--gold:#e8a817;color-scheme:light dark;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1410;--ink:#f5e8cf;--card:#2b1d16}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;justify-content:center}
+#wrap{position:relative;width:100%;max-width:440px;padding:10px}
+canvas{width:100%;display:block;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.35);touch-action:none;background:#1f5a5a;cursor:none}
+#hud{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding:4px 6px 8px}
+#ov{position:absolute;inset:44px 10px 10px;border-radius:14px;background:rgba(30,18,12,.96);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;padding:14px;color:#fff3da;gap:8px;overflow:auto}
+#ov>*{flex-shrink:0;order:5}
+#ov h1{order:0}
+#ov p:first-of-type{order:1}
+#lv{order:2}
+#dbl,#cont{order:3}
+#go{order:4}
+#ov h1{margin:0;font-size:32px;font-family:Georgia,"Times New Roman",serif}
+#ov p{margin:0;max-width:30ch;line-height:1.45;font-size:15px}
+button{font:inherit;font-weight:700;font-size:18px;padding:12px 28px;border:0;border-radius:999px;background:var(--gold);color:#2b1a12;cursor:pointer}
+.wb{flex:1;font-size:14px;padding:10px 6px;min-height:44px}
+.wb:disabled{opacity:.45;cursor:default}
+#sn{display:none!important}
+button{box-shadow:0 3px 0 rgba(0,0,0,.28)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.28)}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<meta name="description" content="Стреляйте по мишеням, побеждайте боссов и открывайте оружие. 100 уровней прямо в браузере.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Тир: 100 уровней">
+<meta property="og:description" content="Стреляйте по мишеням, побеждайте боссов и открывайте оружие. 100 уровней прямо в браузере.">
+<meta property="og:image" content="https://rococo-liger-366b3d.netlify.app/cover.png">
+<meta property="og:url" content="https://rococo-liger-366b3d.netlify.app/">
+<style>#pay{display:none!important}</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud"><span>Очки: <b id="sc">0</b></span><span>Комбо ×<b id="cb">1</b></span><span>⏱ <b id="tm">45</b></span><span id="mu" role="button" tabindex="0" aria-label="Звук вкл/выкл" style="cursor:pointer">🔊</span></div>
+  <canvas id="c" width="360" height="520" aria-label="Игровое поле тира"></canvas>
+  <div id="wp" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>
+  <div id="ad" style="display:none;position:absolute;inset:44px 10px 10px;border-radius:14px;background:rgba(0,0,0,.92);color:#fff;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:10px"><div style="font-size:13px;opacity:.7">РЕКЛАМА · заглушка</div><div style="font-size:48px;font-weight:700" id="adt">5</div><div style="max-width:28ch;font-size:14px">Здесь будет рекламный ролик за вознаграждение. После просмотра игра продолжится.</div></div>
+  <div id="ov">
+    <h1>Тир</h1>
+    <p>Стреляйте по мишеням. Золотая стоит дороже. Оружие: 1 пистолет, 2 дробовик (по большой площади, очки ×1,5, босс −2), 3 снайперка (пробивает все полки, очки ×3, босс −3). Утят не трогайте: минус 50 очков и сброс комбо. Часы добавляют 3 секунды. Чем дольше игра, тем быстрее мишени.</p>
+    <p id="best"></p>
+    <p id="goal"></p>
+    <div id="shop" style="display:flex;gap:8px;width:100%"></div>
+    <button id="dl" class="wb" style="width:100%">🎁 Бонус дня: +20 (день 2)</button>
+    <button id="skb" class="wb" style="width:100%">🎨 Скин оружия: 2/2</button>
+    <button id="rf" class="wb" style="width:100%">🔗 Пригласить друга (+100 монет ему)</button>
+    <input id="rl" readonly="" aria-label="Реферальная ссылка" style="display:none;width:100%;padding:8px;border-radius:8px;border:0;font:13px monospace">
+    <p style="font-size:12px;opacity:.8;margin:0">Зарабатывайте монеты: за них открывается оружие, улучшения и скины.</p>
+    <div id="pay" style="display:flex;flex-wrap:wrap;gap:6px;width:100%"></div>
+    <div id="sn" style="display:flex;gap:8px;width:100%"></div>
+    <div id="lv" style="display:flex;gap:8px;width:100%"><button class="wb" id="lp" aria-label="Предыдущий уровень" style="flex:0 0 52px">‹</button><div id="ll" style="flex:1;text-align:center;font-weight:700;align-self:center;line-height:1.3">Уровень 13 из 100<br><small>Цель: 620 очков</small></div><button class="wb" id="ln" aria-label="Следующий уровень" style="flex:0 0 52px" disabled="">›</button></div>
+    <button id="dbl" class="wb" style="width:100%;display:none">📺 Удвоить монеты за рекламу</button>
+    <button id="cont" class="wb" style="width:100%;display:none">⏱ Продолжить: +15 с за 50 монет</button>
+    <button id="go">Начать игру</button>
+  </div>
+</div>
+<script>
+var YM_ID=0; /* номер счётчика Яндекс Метрики; 0 = аналитика выключена */
+if(YM_ID){(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');ym(YM_ID,'init',{accurateTrackBounce:true})}
+var EN={"Попробуй побить мой рекорд в тире, 100 уровней!": "Try to beat my record in the shooting gallery, 100 levels!", "Особый уровень: только боссы": "Special level: bosses only", "Особый уровень: только золотые мишени": "Special level: golden targets only", "Особый уровень: без «своих»": "Special level: no friendly targets", "Пустыня": "Desert", "Океан": "Ocean", "Вулкан": "Volcano", "🎨 Скин оружия: ": "🎨 Weapon skin: ", "Награда за уровень: +": "Level reward: +", " монет и новый скин!": " coins and a new skin!", "Премиум: +50% монет за каждый раунд. Оружие можно купить сразу или заработать монетами.": "Premium: +50% coins every round. Buy weapons right away or earn them with coins.", "✓ куплено: ": "✓ owned: ", "Все оружия": "All weapons", " (день ": " (day ", " (задание дня!)": " (daily goal!)", " (макс.)": " (max)", " из ": " of ", " монет": " coins", " очков": " points", " ур.": " lv.", " ✓ выполнено": " ✓ done", "+3 с": "+3 s", ", точность ": ", accuracy ", ". Бонус за приглашение: +": ". Invite bonus: +", ". Новый рекорд!": ". New record!", ". Продолжить: +15 секунд за просмотр рекламы.": ". Continue: +15 seconds for watching an ad.", "<br><small>Цель: ": "<br><small>Goal: ", "Предыдущий уровень": "Previous level", "Следующий уровень": "Next level", "Автомат": "Auto rifle", "Босс!": "Boss!", "Выделите и скопируйте ссылку": "Select and copy the link", "Гранатомёт": "Grenade launcher", "Дробовик": "Shotgun", "Задание дня: ": "Daily goal: ", "Золотой дождь!": "Golden rain!", "Играть: ": "Play: ", "Комбо ×": "Combo ×", "Космос": "Space", "Купить за ": "Buy for ", "Лазер": "Laser", "Лёгкий": "Easy", "Средний": "Medium", "Сложный": "Hard", "Монеты: ": "Coins: ", "Начать заново": "Restart", "Не хватило очков": "Not enough points", "Ночь": "Night", "Нужно ": "Need ", "Очки: ": "Score: ", "Пистолет": "Pistol", "Рекорд (ур. ": "Best (lv. ", "Снайперка": "Sniper rifle", "Точность ": "Accuracy ", "Уровень пройден!": "Level complete!", "Уровень ": "Level ", "Ярмарка": "Fairground", "мимо": "miss", "⏱ +5 с": "⏱ +5 s", "⚡ Перезарядка": "⚡ Reload", "✓ Бонус дня получен. Завтра +": "✓ Daily bonus claimed. Tomorrow +", "✓ Ссылка скопирована": "✓ Link copied", "⭐ Премиум активен": "⭐ Premium active", "⭐ Премиум": "⭐ Premium", "🎁 Бонус дня: +": "🎁 Daily bonus: +", "Тир": "Shooting Gallery", "Звук вкл/выкл": "Sound on/off", "Игровое поле тира": "Shooting gallery playfield", "РЕКЛАМА · заглушка": "AD · placeholder", "Здесь будет рекламный ролик за вознаграждение. После просмотра игра продолжится.": "A rewarded ad plays here. The game resumes afterwards.", "Стреляйте по мишеням. Золотая стоит дороже. Оружие: 1 пистолет, 2 дробовик (по большой площади, очки ×1,5, босс −2), 3 снайперка (пробивает все полки, очки ×3, босс −3). Утят не трогайте: минус 50 очков и сброс комбо. Часы добавляют 3 секунды. Чем дольше игра, тем быстрее мишени.": "Shoot the targets. The golden one is worth more. Weapons: 1 pistol, 2 shotgun (wide area, ×1.5 points, boss −2), 3 sniper rifle (pierces every shelf, ×3 points, boss −3). Do not shoot the ducks: −50 points and the combo resets. Clocks add 3 seconds. The longer the round, the faster the targets.", "📺 Удвоить монеты за рекламу": "📺 Double coins for an ad", "📺 Продолжить: +15 с за рекламу": "📺 Continue: +15 s for an ad", "Начать игру": "Start game", "Премиум: +50% монет за каждый раунд.": "Premium: +50% coins every round.", "Реферальная ссылка": "Referral link", "🔗 Пригласить друга (+100 монет ему)": "🔗 Invite a friend", "⏱ Продолжить: +15 с за 50 монет": "⏱ Continue: +15 s for 50 coins", ". Продолжить: +15 секунд за 50 монет.": ". Continue: +15 seconds for 50 coins.", "Зарабатывайте монеты: за них открывается оружие, улучшения и скины.": "Earn coins to unlock weapons, upgrades and skins.", "Заходи в Тир: 100 уровней, боссы и оружие!": "Join Shooting Gallery: 100 levels, bosses and weapons!"};
+var EK=Object.keys(EN).sort(function(a,b){return b.length-a.length});
+function TR(s){if(window.LANG!=='en')return s;EK.forEach(function(k){s=s.split(k).join(EN[k])});return s}
+function trDom(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null),n,arr=[];while(n=w.nextNode())arr.push(n);
+  arr.forEach(function(t){if(t.parentNode.nodeName!=='SCRIPT'&&/[А-Яа-яЁё]/.test(t.nodeValue))t.nodeValue=TR(t.nodeValue)});
+  [].forEach.call(document.querySelectorAll('[aria-label]'),function(e){e.setAttribute('aria-label',TR(e.getAttribute('aria-label')))});
+  document.title=TR(document.title);document.documentElement.lang='en'}
+
+function boot(){
+if(window.LANG==='en')trDom();
+function ga(n){try{if(YM_ID&&window.ym)ym(YM_ID,'reachGoal',n)}catch(e){}}
+
+var cv=document.getElementById('c'),ctx=cv.getContext('2d'),W=360,H=520;
+var sc=document.getElementById('sc'),cb=document.getElementById('cb'),tm=document.getElementById('tm');
+var ov=document.getElementById('ov'),go=document.getElementById('go'),bestEl=document.getElementById('best');
+var LANES=[190,290,390],DIR=[1,-1,1],SPD=[90,130,170];
+var T,score,combo,streak,list,fx,spawn,run=false,last=0,shots,hits,best=0;
+function showBest(){bestEl.textContent=(best?(TR('Рекорд (ур. ')+curL+'): '+best+'. '):'')+TR('Монеты: ')+meta.c+(welcome?TR('. Бонус за приглашение: +')+welcome:'');sel();document.getElementById('goal').textContent=TR('Задание дня: ')+GOAL+TR(' очков')+(meta.d===DAY?TR(' ✓ выполнено'):'')}
+function loadBest(){best=0;try{best=+localStorage.getItem('tir_best'+curL)||0}catch(e){}showBest()}
+
+var AC=null,mute=false,parts=[],shake=0;
+function snd(f,d,type,v,sl){if(mute)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();var n=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.setValueAtTime(f,n);if(sl)o.frequency.exponentialRampToValueAtTime(sl,n+d);g.gain.setValueAtTime(v||.08,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(n+d)}catch(e){}}
+function burst(x,y,c){for(var i=0;i<12;i++){var a=Math.random()*6.283,s=60+Math.random()*140;parts.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:.5,c:c})}}
+function reset(){parts=[];holes=[];shake=0;cool=0;wave=0;nextWave=12;nextBoss=18;D=lvlP(curL);TT=D.T+5*meta.u2;T=TT;contUsed=false;score=0;combo=1;streak=0;list=[];fx=[];spawn=0;shots=0;hits=0;upd()}
+function upd(){sc.textContent=score+'/'+goalOf(curL);cb.textContent=combo;tm.textContent=Math.ceil(T)}
+function add(){
+  if(D.mode==='boss'){if(list.filter(function(o){return o.k==='b'}).length<2){var hp=5+Math.floor(curL/20);list.push({x:-40,y:LANES[Math.floor(Math.random()*3)],by:0,vx:55+curL/2,k:'b',r:38,p:200,hp:hp,mh:hp})}return}
+  var l=Math.floor(Math.random()*3),r=Math.random(),k='t',rad=28,pts=10;
+  if(wave>0&&r>.4){k='g';rad=16;pts=50}else if(r>.95){k='c';rad=22;pts=0}else if(r<D.fd){k='f';rad=24;pts=-50}else if(r<D.fd+.12){k='g';rad=16;pts=50}else if(r<D.fd+.42){rad=20;pts=20}
+  if(D.mode==='gold'){k='g';rad=16;pts=50}rad=Math.round(rad*D.rs);var z=k==='t'&&Math.random()<.15;if(z)pts=30;var v=SPD[l]*(k==='g'?1.5:1)*(0.85+Math.random()*.3)*(1+Math.max(0,TT-T)/75)*D.sp;
+  list.push({x:DIR[l]>0?-rad:W+rad,y:LANES[l],by:LANES[l],z:z,vx:DIR[l]*v,k:k,r:rad,p:pts});
+}
+var meta={c:0,u1:0,u2:0,d:0};
+try{var mm=JSON.parse(localStorage.getItem('tir_meta')||'null');if(mm)meta=mm}catch(e){}
+function saveMeta(){try{localStorage.setItem('tir_meta',JSON.stringify(meta))}catch(e){}}
+if(!meta.code){meta.code='';for(var ci=0;ci<6;ci++)meta.code+='abcdefghjkmnpqrstuvwxyz23456789'.charAt(Math.floor(Math.random()*31))}
+meta.streak=meta.streak||0;meta.last=meta.last||0;
+var BASE='https://rococo-liger-366b3d.netlify.app/',LDAY=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5),BON=[10,20,30,40,60,80,150],welcome=0;
+(function(){var m=/^#r-([a-z0-9]{4,10})$/.exec(location.hash||'');if(m&&!meta.ref&&m[1]!==meta.code&&!meta.seen){meta.ref=m[1];meta.c+=100;welcome=100}meta.seen=1})();
+saveMeta();
+function renderDaily(){var b=document.getElementById('dl');
+  if(meta.last===LDAY){b.textContent=TR('✓ Бонус дня получен. Завтра +')+BON[meta.streak%7];b.disabled=true}
+  else{var s=meta.last===LDAY-1?meta.streak:0;b.textContent=TR('🎁 Бонус дня: +')+BON[s%7]+TR(' (день ')+(s+1)+')';b.disabled=false}}
+document.getElementById('dl').addEventListener('click',function(){if(meta.last===LDAY)return;var s=meta.last===LDAY-1?meta.streak:0;meta.c+=BON[s%7];meta.streak=s+1;meta.last=LDAY;saveMeta();showBest();renderShop();renderDaily()});
+var rf=document.getElementById('rf'),rl=document.getElementById('rl');
+rf.addEventListener('click',function(){ga('share_click');var link=(window.VKB?'https://vk.com/app54938558':BASE)+'#r-'+meta.code;var msg=TR('Попробуй побить мой рекорд в тире, 100 уровней!');var full=msg+' '+link;rl.value=full;rl.style.display='block';rl.select();try{if(window.VKB){VKB.send('VKWebAppShare',{link:link})}else{window.open('https://vk.com/share.php?url='+encodeURIComponent(link)+'&title='+encodeURIComponent(msg),'_blank')}}catch(e){}try{navigator.clipboard.writeText(full).then(function(){rf.textContent=TR('✓ Ссылка скопирована')},function(){rf.textContent=TR('Выделите и скопируйте ссылку')})}catch(e){rf.textContent=TR('Выделите и скопируйте ссылку')}});
+var DAY=Math.floor(Date.now()/864e5),GOAL=250+(DAY%7)*40,wave=0,nextWave=12,nextBoss=18;
+function renderShop(){
+  var sh=document.getElementById('shop');sh.innerHTML='';
+  [['u1',TR('⚡ Перезарядка')],['u2',TR('⏱ +5 с')]].forEach(function(u){
+    var lvl=meta[u[0]],cost=40*(lvl+1),b=document.createElement('button');b.className='wb';
+    b.textContent=lvl>=3?u[1]+TR(' (макс.)'):u[1]+TR(' ур.')+lvl+' · '+cost;
+    b.disabled=lvl>=3||meta.c<cost;
+    b.addEventListener('click',function(){if(meta[u[0]]<3&&meta.c>=cost){meta.c-=cost;meta[u[0]]++;saveMeta();showBest();renderShop()}});
+    sh.appendChild(b)})}
+var SN=0,SC=[{n:TR('Ярмарка'),top:'#256b6b',bot:'#163f45',a1:'#fff8e8',a2:'#c8321f',sh:'#5a3a24',fr:'🦆'},{n:TR('Космос'),top:'#1a1446',bot:'#07061a',a1:'#7b5cff',a2:'#2a2266',sh:'#4a4a7a',fr:'👽'},{n:TR('Ночь'),top:'#0e2236',bot:'#050b14',a1:'#ffcf5c',a2:'#3a2b12',sh:'#444a52',fr:'🦉'},{n:TR('Пустыня'),top:'#e8b86a',bot:'#a8642b',a1:'#fff3d0',a2:'#c0392b',sh:'#6b4423',fr:'🐪'},{n:TR('Океан'),top:'#1b6fa8',bot:'#073b5c',a1:'#7fe3ff',a2:'#0b4f7a',sh:'#2d5f7a',fr:'🐠'},{n:TR('Вулкан'),top:'#4a1612',bot:'#1a0807',a1:'#ff7a3d',a2:'#5a1d12',sh:'#4a3a36',fr:'🦎'}];
+meta.lv=meta.lv||1;meta.own=meta.own||[1,1,1,0,0,0];
+var MAXL=100,curL=Math.min(100,meta.lv),contUsed=false;
+function modeOf(L){return L%10===0?['boss','gold','safe'][(L/10-1)%3]:''}
+function modeLabel(L){var m=modeOf(L);return m==='boss'?TR('<br>★ Особый уровень: только боссы'):m==='gold'?TR('<br>★ Особый уровень: только золотые мишени'):m==='safe'?TR('<br>★ Особый уровень: без «своих»'):''}
+function lvlP(L){var m=modeOf(L);return {n:TR('Уровень ')+L,mode:m,T:L>60?45:40,sp:Math.min(2.4,.75+.06*L),iv:m==='boss'?6:Math.max(.5,1.2-.03*L),fd:m==='safe'?0:Math.min(.32,.08+.01*L),rs:L>70?.75:L>40?.8:L>10?.85:1}}
+var skb=document.getElementById('skb');
+function skinsOpen(){return Math.min(10,Math.floor((meta.lv-1)/10)+1)}
+function renderSkin(){skb.textContent=TR('🎨 Скин оружия: ')+((meta.skin||0)+1)+'/'+skinsOpen()}
+skb.addEventListener('click',function(){meta.skin=((meta.skin||0)+1)%skinsOpen();saveMeta();renderSkin()});
+function goalOf(L){var g=L<=30?100+40*L:1300+15*(L-30),m=modeOf(L);return Math.round(g*(m==='boss'?.6:m==='safe'?1.3:1))}
+var DIFFS=[{n:TR('Лёгкий'),T:60,sp:.7,iv:1.25,fd:.1,rs:1},{n:TR('Средний'),T:45,sp:1,iv:1,fd:.18,rs:1},{n:TR('Сложный'),T:35,sp:1.35,iv:.75,fd:.28,rs:.8}],di=1,D=DIFFS[1],TT=45;
+var holes=[],beam=0,beamX=0,hb=0,hbY=0;
+function deco(){
+  var t=Date.now()/400,gr;
+  gr=ctx.createLinearGradient(0,70,0,170);gr.addColorStop(0,'rgba(0,0,0,.35)');gr.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=gr;ctx.fillRect(0,70,W,100);
+  if(SN===0){for(var i=0;i<=12;i++){var x=i*30,y=104+Math.sin(i/12*3.1416)*16;ctx.fillStyle=['#ffd35a','#ff7a5a','#7ad7ff'][(i+Math.floor(t))%3];ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=10;ctx.beginPath();ctx.arc(x,y,4,0,6.283);ctx.fill()}ctx.shadowBlur=0}
+  else if(SN===1){gr=ctx.createRadialGradient(80,250,5,80,250,110);gr.addColorStop(0,'rgba(150,90,255,.35)');gr.addColorStop(1,'rgba(150,90,255,0)');ctx.fillStyle=gr;ctx.fillRect(0,130,220,240);
+    gr=ctx.createRadialGradient(262,162,4,268,168,36);gr.addColorStop(0,'#ffb36b');gr.addColorStop(1,'#a8432b');ctx.fillStyle=gr;ctx.beginPath();ctx.arc(268,168,34,0,6.283);ctx.fill();
+    ctx.strokeStyle='rgba(255,230,190,.6)';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(268,168,52,12,-.35,0,6.283);ctx.stroke()}
+  else if(SN===2){gr=ctx.createRadialGradient(300,150,4,300,150,60);gr.addColorStop(0,'rgba(255,245,200,.5)');gr.addColorStop(1,'rgba(255,245,200,0)');ctx.fillStyle=gr;ctx.fillRect(220,70,140,170);
+    ctx.fillStyle='#fff3c4';ctx.beginPath();ctx.arc(300,150,22,0,6.283);ctx.fill();ctx.fillStyle='#0e2236';ctx.beginPath();ctx.arc(309,145,19,0,6.283);ctx.fill()}
+  else if(SN===3){gr=ctx.createRadialGradient(290,150,4,290,150,44);gr.addColorStop(0,'#fff2a8');gr.addColorStop(1,'rgba(255,179,71,0)');ctx.fillStyle=gr;ctx.fillRect(230,90,120,120);ctx.fillStyle='rgba(120,60,20,.45)';ctx.beginPath();ctx.moveTo(0,440);ctx.quadraticCurveTo(90,380,180,430);ctx.quadraticCurveTo(270,400,360,440);ctx.lineTo(360,462);ctx.lineTo(0,462);ctx.fill()}
+  else if(SN===4){ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1.5;for(var q2=0;q2<14;q2++){ctx.beginPath();ctx.arc((q2*61)%W,450-((q2*83+Date.now()/25)%330),2+q2%3,0,6.283);ctx.stroke()}}
+  else{gr=ctx.createRadialGradient(180,230,4,180,230,120);gr.addColorStop(0,'rgba(255,120,40,.6)');gr.addColorStop(1,'rgba(255,120,40,0)');ctx.fillStyle=gr;ctx.fillRect(40,110,280,240);ctx.fillStyle='#2a0f0c';ctx.beginPath();ctx.moveTo(70,462);ctx.lineTo(180,235);ctx.lineTo(290,462);ctx.fill()}
+}
+function vig(){var vg=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.4)');ctx.fillStyle=vg;ctx.fillRect(-10,-10,W+20,H+20)}
+var SKINS=['#2b1a12','#1f3a7a','#6a1f7a','#7a1f1f','#1f6a3a','#8a6a00','#00707a','#555555','#a0a0a0','#d4af37'];
+function drawGun(){
+  var bx=Math.max(40,Math.min(W-40,mx)),by=492,a=Math.atan2(my-by,mx-bx)+1.5708;
+  a=Math.max(-1.2,Math.min(1.2,a));
+  ctx.save();ctx.translate(bx,by+kick*10);ctx.rotate(a);
+  ctx.fillStyle=SKINS[meta.skin||0];
+  if(wi===0){ctx.fillRect(-6,-44,12,44);ctx.fillStyle='#8a8f98';ctx.fillRect(-4,-58,8,20)}
+  else if(wi===1){ctx.fillRect(-12,-54,10,54);ctx.fillRect(2,-54,10,54);ctx.fillStyle='#8a5a2b';ctx.fillRect(-14,-14,28,18)}
+  else if(wi===2){ctx.fillRect(-4,-78,8,78);ctx.fillStyle='#4a6a8a';ctx.fillRect(-9,-40,18,14);ctx.fillStyle='#8a5a2b';ctx.fillRect(-8,-8,16,12)}
+  else if(wi===3){ctx.fillRect(-5,-60,10,60);ctx.fillStyle='#555';ctx.fillRect(-9,-30,18,12);ctx.fillStyle='#8a8f98';ctx.fillRect(-3,-72,6,14)}
+  else if(wi===4){ctx.fillStyle='#3a4a2a';ctx.fillRect(-12,-56,24,56);ctx.fillStyle='#222';ctx.fillRect(-14,-62,28,10)}
+  else{ctx.fillStyle='#7a1fff';ctx.fillRect(-5,-70,10,70);ctx.fillStyle='#ff5a5a';ctx.fillRect(-2,-74,4,10)}
+  ctx.fillStyle='rgba(255,255,255,.2)';ctx.fillRect(-1,wi===2?-76:-52,2,wi===2?74:50);
+  if(kick>.4){ctx.fillStyle='rgba(255,220,120,'+kick+')';ctx.beginPath();ctx.arc(0,wi===2?-84:wi===1?-60:-64,10*kick+4,0,6.283);ctx.fill()}
+  ctx.restore();
+  ctx.strokeStyle='rgba(255,243,218,.85)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(mx,my,10,0,6.283);ctx.moveTo(mx-16,my);ctx.lineTo(mx+16,my);ctx.moveTo(mx,my-16);ctx.lineTo(mx,my+16);ctx.stroke();
+  if(wi===1){ctx.strokeStyle='rgba(255,243,218,.35)';ctx.beginPath();ctx.arc(mx,my,72,0,6.283);ctx.stroke()}
+  if(wi===2){ctx.strokeStyle='rgba(255,243,218,.25)';ctx.beginPath();ctx.moveTo(mx,0);ctx.lineTo(mx,462);ctx.stroke()}if(wi===4){ctx.strokeStyle='rgba(255,179,71,.4)';ctx.beginPath();ctx.arc(mx,my,100,0,6.283);ctx.stroke()}if(wi===5){ctx.strokeStyle='rgba(255,90,90,.35)';ctx.beginPath();ctx.moveTo(0,my);ctx.lineTo(W,my);ctx.stroke()}
+}
+var WP=[{n:TR('Пистолет'),e:'🔫',cd:.25,m:1},{n:TR('Дробовик'),e:'💥',cd:.7,m:1.5},{n:TR('Снайперка'),e:'🎯',cd:1,m:3},{n:TR('Автомат'),e:'⚡',cd:.12,m:1,p:300},{n:TR('Гранатомёт'),e:'💣',cd:1.2,m:2,p:600},{n:TR('Лазер'),e:'🔴',cd:.9,m:2,p:1000}],wi=0,cool=0,fired=false;
+function shoot(px,py){
+  if(!run||cool>0)return;
+  var w=WP[wi],idx=[];cool=w.cd*(1-.1*meta.u1);shots++;fired=false;if(wi===1){shake=.12;burst(px,py,'#fff3da')}if(wi===2){beam=.18;beamX=px;shake=.08}if(wi===5){hb=.18;hbY=py;shake=.06}if(wi===4){shake=.3;burst(px,py,'#ffb347');burst(px,py,'#fff3da')}
+  snd([220,120,400,260,90,900][wi],[.1,.2,.1,.05,.3,.15][wi],['square','sawtooth','square','square','sawtooth','sine'][wi],.06,60);
+  for(var i=0;i<list.length;i++){var o=list[i],dx=px-o.x,dy=py-o.y,ok;
+    if(wi===0||wi===3)ok=dx*dx+dy*dy<=(o.r+4)*(o.r+4);
+    else if(wi===1)ok=dx*dx+dy*dy<=(o.r+58)*(o.r+58);else if(wi===4)ok=dx*dx+dy*dy<=(o.r+95)*(o.r+95);else if(wi===5)ok=Math.abs(dy)<=o.r+8;
+    else ok=Math.abs(dx)<=o.r*.9;
+    if(ok)idx.push(i)}
+  if((wi===0||wi===3)&&idx.length>1)idx=[idx[idx.length-1]];
+  if(!idx.length){if(wi!==3){streak=0;combo=1}if(wi!==3)fx.push({x:px,y:py,t:.35,txt:TR('мимо'),c:'#ffd9c9'});holes.push({x:px,y:py,t:6});upd();return}
+  idx.sort(function(a,b){return b-a});
+  idx.forEach(function(h){var o=list[h];var dmg=[1,2,3,1,4,3][wi];if(o.k==='b'&&(o.hp-=dmg)>0){if(!fired){hits++;fired=true}streak++;score+=10;snd(300,.08,'square',.08,180);burst(o.x,o.y,'#ff4d6d');fx.push({x:o.x,y:o.y-o.r,t:.5,txt:'-'+dmg,c:'#ffd0d8'});upd();return}resolve(list.splice(h,1)[0],w)});
+}
+function resolve(o,w){
+  if(o.k==='f'){score=Math.max(0,score-50);streak=0;combo=1;fx.push({x:o.x,y:o.y,t:.7,txt:'−50',c:'#ff8a7a'});snd(160,.3,'sawtooth',.08,60);shake=.25;burst(o.x,o.y,'#ff8a7a');try{window.Telegram&&Telegram.WebApp&&Telegram.WebApp.HapticFeedback?Telegram.WebApp.HapticFeedback.notificationOccurred('error'):navigator.vibrate&&navigator.vibrate(40)}catch(e){}}
+  else if(o.k==='c'){T=Math.min(60,T+3);fx.push({x:o.x,y:o.y,t:.7,txt:TR('+3 с'),c:'#9be7ff'});snd(880,.2,'sine',.1,1320);burst(o.x,o.y,'#9be7ff')}else{if(!fired){hits++;fired=true}streak++;snd(500+Math.min(5,1+Math.floor(streak/4))*70,.12,'triangle',.1);burst(o.x,o.y,o.k==='g'?'#ffe27a':'#ff6a4a');combo=Math.min(5,1+Math.floor(streak/4));var g=o.p*combo*w.m;score+=g;fx.push({x:o.x,y:o.y,t:.7,txt:'+'+g,c:'#ffe27a'})}
+  upd();
+}
+function pos(e){var b=cv.getBoundingClientRect();return[(e.clientX-b.left)*W/b.width,(e.clientY-b.top)*H/b.height]}
+var mx=180,my=300,kick=0,holding=false;
+cv.addEventListener('pointerdown',function(e){e.preventDefault();var p=pos(e);mx=p[0];my=p[1];holding=true;if(run&&cool<=0)kick=1;shoot(p[0],p[1])});
+window.addEventListener('pointerup',function(){holding=false});window.addEventListener('pointercancel',function(){holding=false});
+cv.addEventListener('pointermove',function(e){var p=pos(e);mx=p[0];my=p[1]});
+
+function drawTarget(o){
+  ctx.save();ctx.translate(o.x,o.y);
+  if(o.k==='f'||o.k==='c'){ctx.font=(o.r*2)+'px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=8;ctx.shadowOffsetY=3;ctx.fillText(o.k==='f'?SC[SN].fr:'⏱️',0,2)}
+  else{
+    var cols=o.k==='g'?['#e8a817','#fff3b0','#e8a817']:(o.k==='b'?['#5b2a86','#e8d5ff','#ff4d6d']:(o.z?['#2a7fd4','#fff8e8','#2a7fd4']:['#c8321f','#fff8e8','#c8321f']));
+    ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(3,o.r+2,o.r*.8,o.r*.22,0,0,6.283);ctx.fill();
+    for(var i=0;i<3;i++){ctx.beginPath();ctx.arc(0,0,o.r*(1-i*.33),0,6.283);ctx.fillStyle=cols[i];ctx.fill()}
+    ctx.lineWidth=2.5;ctx.strokeStyle='#2b1a12';ctx.beginPath();ctx.arc(0,0,o.r,0,6.283);ctx.stroke();ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(-o.r*.3,-o.r*.38,o.r*.28,o.r*.14,-.6,0,6.283);ctx.fill();if(o.k==='b'){ctx.fillStyle='#2b1a12';ctx.fillRect(-30,-o.r-14,60,8);ctx.fillStyle='#ff4d6d';ctx.fillRect(-29,-o.r-13,58*o.hp/o.mh,6)}
+  }
+  ctx.restore();
+}
+function draw(){
+  ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*shake*30,(Math.random()-.5)*shake*30);
+  var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,SC[SN].top);g.addColorStop(1,SC[SN].bot);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);if(SN===1||SN===2){ctx.fillStyle='rgba(255,255,255,.6)';for(var q=0;q<24;q++)ctx.fillRect((q*97)%W,(q*53)%300+95,2,2)}deco();holes.forEach(function(h){ctx.globalAlpha=Math.min(1,h.t/2);ctx.fillStyle='rgba(0,0,0,.55)';ctx.beginPath();ctx.arc(h.x,h.y,3.5,0,6.283);ctx.fill();ctx.globalAlpha=1});
+  for(var s=0;s<9;s++){ctx.fillStyle=s%2?SC[SN].a1:SC[SN].a2;ctx.fillRect(s*40,0,40,70);ctx.beginPath();ctx.arc(s*40+20,70,20,0,3.1416);ctx.fill()}
+  for(var i=0;i<3;i++){ctx.fillStyle=SC[SN].sh;ctx.fillRect(0,LANES[i]+30,W,10);ctx.fillStyle='#3b2416';ctx.fillRect(0,LANES[i]+40,W,4)}
+  ctx.fillStyle='#5a3a24';ctx.fillRect(0,462,W,58);ctx.fillStyle='#e8a817';ctx.fillRect(0,462,W,6);ctx.fillStyle='rgba(0,0,0,.18)';for(var pl=0;pl<5;pl++)ctx.fillRect(pl*80,468,2,52);
+  list.forEach(drawTarget);parts.forEach(function(p){ctx.globalAlpha=Math.max(0,p.t*2);ctx.fillStyle=p.c;ctx.fillRect(p.x-2,p.y-2,4,4)});ctx.globalAlpha=1;ctx.fillStyle='#fff3da';ctx.fillRect(0,462,W*(1-cool/WP[wi].cd),6);if(wave>0){ctx.fillStyle='#ffe27a';ctx.font='bold 24px "Trebuchet MS",sans-serif';ctx.textAlign='center';ctx.fillText(TR('Золотой дождь!'),W/2,130);ctx.fillStyle='rgba(255,210,80,.08)';ctx.fillRect(0,0,W,H)}
+  if(combo>1){ctx.fillStyle='rgba(255,243,218,.9)';ctx.font='bold '+(26+kick*8)+'px "Trebuchet MS",sans-serif';ctx.textAlign='center';ctx.fillText(TR('Комбо ×')+combo,W/2,440)}
+  ctx.textAlign='center';ctx.font='bold 20px "Trebuchet MS",sans-serif';
+  fx.forEach(function(f){ctx.globalAlpha=Math.min(1,f.t*2);ctx.fillStyle=f.c;ctx.fillText(f.txt,f.x,f.y-(0.7-f.t)*50);ctx.globalAlpha=1});
+  if(shots){ctx.fillStyle='#fff3da';ctx.font='15px "Trebuchet MS",sans-serif';ctx.fillText(TR('Точность ')+Math.round(hits/shots*100)+'%',W/2,496)}
+  if(beam>0){ctx.fillStyle='rgba(255,255,255,'+Math.min(1,beam*6)+')';ctx.fillRect(beamX-2,0,4,462)}if(hb>0){ctx.fillStyle='rgba(255,90,90,'+Math.min(1,hb*6)+')';ctx.fillRect(0,hbY-2,W,4)}
+  vig();drawGun();
+  ctx.restore();
+}
+function loop(t){
+  var dt=Math.min(.05,(t-last)/1000||0);last=t;
+  if(run){
+    T-=dt;spawn-=dt;
+    if(spawn<=0){add();spawn=(.45+Math.random()*.6)*(1-Math.max(0,TT-T)/150)*D.iv*(wave>0?.5:1)}
+    list.forEach(function(o){o.x+=o.vx*dt;if(o.z)o.y=o.by+Math.sin(o.x/25)*22});parts.forEach(function(p){p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt});parts=parts.filter(function(p){return p.t>0});holes.forEach(function(h){h.t-=dt});holes=holes.filter(function(h){return h.t>0});shake=Math.max(0,shake-dt);cool=Math.max(0,cool-dt);kick=Math.max(0,kick-dt*6);beam=Math.max(0,beam-dt);hb=Math.max(0,hb-dt);if(holding&&wi===3&&cool<=0){kick=1;shoot(mx,my)}nextWave-=dt;if(nextWave<=0){wave=5;nextWave=16;snd(700,.3,'sine',.1,1200)}wave=Math.max(0,wave-dt);
+    nextBoss-=dt;if(nextBoss<=0&&D.mode!=='gold'&&D.mode!=='boss'&&!list.some(function(o){return o.k==='b'})){list.push({x:-40,y:LANES[1],by:LANES[1],vx:55,k:'b',r:38,p:200,hp:5,mh:5});nextBoss=24;fx.push({x:W/2,y:150,t:1.2,txt:TR('Босс!'),c:'#ff8a7a'});snd(110,.4,'sawtooth',.1,70)}
+    list=list.filter(function(o){return o.x>-60&&o.x<W+60});
+    fx.forEach(function(f){f.t-=dt});fx=fx.filter(function(f){return f.t>0});
+    tm.textContent=Math.max(0,Math.ceil(T));
+    if(T<=0)finish();
+  }
+  draw();requestAnimationFrame(loop);
+}
+function finish(){
+  run=false;
+  if(score<goalOf(curL)&&!contUsed){showLose();return}
+  end2();
+}
+function showLose(){
+  ov.querySelector('h1').textContent=TR('Не хватило очков');
+  ov.querySelector('p').textContent=TR('Очки: ')+score+TR(' из ')+goalOf(curL)+(window.ADS?TR('. Продолжить: +15 секунд за просмотр рекламы.'):TR('. Продолжить: +15 секунд за 50 монет.'));
+  cont.style.display='block';window.__adFail=0;cont.textContent=window.ADS?TR('📺 Продолжить: +15 с за рекламу'):TR('⏱ Продолжить: +15 с за 50 монет');dbl.style.display='none';go.textContent=TR('Начать заново');ov.style.display='flex';
+}
+function end2(){
+  run=false;
+  var nb=score>best;if(nb){best=score;try{localStorage.setItem('tir_best'+curL,best)}catch(e){}}
+  var gl=goalOf(curL),win=score>=gl;ga(win?'level_win':'level_lose');cont.style.display='none';var rw=0;if(win&&curL===meta.lv&&curL%10===0&&!(curL===MAXL&&meta.fin)){rw=200*(curL/10);meta.c+=rw;if(curL===MAXL)meta.fin=1}if(win&&curL===meta.lv&&meta.lv<MAXL)meta.lv++;if(win&&curL<meta.lv)curL++;var earn=Math.floor(score/10*(meta.premium?1.5:1)),bonus=0;meta.rounds=(meta.rounds||0)+1;if(score>=GOAL&&meta.d!==DAY){meta.d=DAY;bonus=50}lastEarn=earn+bonus;meta.c+=earn+bonus;saveMeta();renderShop();renderSkin();dbl.style.display=(window.ADS&&earn+bonus>0)?'block':'none';
+  ov.querySelector('h1').textContent=win?TR('Уровень пройден!'):TR('Не хватило очков');
+  ov.querySelector('p').textContent=TR('Очки: ')+score+TR(' из ')+gl+(shots?TR(', точность ')+Math.round(hits/shots*100)+'%':'')+(nb?TR('. Новый рекорд!'):'.')+' +'+(earn+bonus)+TR(' монет')+(bonus?TR(' (задание дня!)'):'')+(rw?TR('. Награда за уровень: +')+rw+TR(' монет и новый скин!'):'');
+  lsel();go.textContent=TR('Уровень ')+curL+' · '+SC[SN].n;ov.style.display='flex';go.focus();
+}
+function startRound(){ga('game_start');cont.style.display='none';dbl.style.display='none';reset();ov.style.display='none';run=true}
+go.addEventListener('click',startRound);
+var lv=document.getElementById('lv');
+function lsel(){SN=(curL-1)%SC.length;document.getElementById('ll').innerHTML=TR('Уровень ')+curL+TR(' из ')+MAXL+TR('<br><small>Цель: ')+goalOf(curL)+TR(' очков</small>')+modeLabel(curL);document.getElementById('lp').disabled=curL<=1;document.getElementById('ln').disabled=curL>=meta.lv;loadBest()}
+lv.innerHTML=TR('<button class="wb" id="lp" aria-label="Предыдущий уровень" style="flex:0 0 52px">‹</button><div id="ll" style="flex:1;text-align:center;font-weight:700;align-self:center;line-height:1.3"></div><button class="wb" id="ln" aria-label="Следующий уровень" style="flex:0 0 52px">›</button>');
+document.getElementById('lp').addEventListener('click',function(){if(curL>1){curL--;lsel();go.textContent=TR('Уровень ')+curL+' · '+SC[SN].n}});
+document.getElementById('ln').addEventListener('click',function(){if(curL<meta.lv){curL++;lsel();go.textContent=TR('Уровень ')+curL+' · '+SC[SN].n}});
+var cont=document.getElementById('cont'),ad=document.getElementById('ad'),adt=document.getElementById('adt');
+var lastAd=0,lastEarn=0,dbl=document.getElementById('dbl');
+/* Реклама за вознаграждение: подключите свою рекламную сеть, задав window.ADS={show:function(onReward,onFail){...}} */
+function showAdMock(n,cb,fail){fail=fail||function(){ov.style.display='flex'};if(window.ADS&&ADS.show){try{ADS.show(function(){lastAd=Date.now();cb()},fail)}catch(e){fail()}}else fail()}
+cont.addEventListener('click',function(){
+  if(window.ADS&&ADS.show&&!window.__adFail){cont.style.display='none';ov.style.display='none';showAdMock(5,function(){contUsed=true;T=15;run=true},function(){window.__adFail=1;cont.style.display='block';cont.textContent=TR('Реклама пока недоступна. Продолжить за 50 монет');ov.style.display='flex'});return}
+  if(meta.c<50){cont.textContent=TR('Нужно 50 монет');return}
+  ga('continue_coins');meta.c-=50;saveMeta();showBest();renderShop();cont.style.display='none';ov.style.display='none';contUsed=true;T=15;run=true});
+dbl.addEventListener('click',function(){dbl.style.display='none';ov.style.display='none';showAdMock(5,function(){meta.c+=lastEarn;saveMeta();showBest();renderShop();ov.style.display='flex'})});
+var TEST_PAY=false,PACKS=[{t:TR('+500 монет · 49 ₽'),c:500},{t:TR('+2500 монет · 199 ₽'),c:2500},{t:TR('⭐ Премиум · 299 ₽'),prem:1},{t:TR('⚡ Автомат · 49 ₽'),w:3},{t:TR('💣 Гранатомёт · 99 ₽'),w:4},{t:TR('🔴 Лазер · 149 ₽'),w:5},{t:TR('🔫 Все оружия · 199 ₽'),w:'all'}];
+function packOwned(p){return p.prem?!!meta.premium:p.w==='all'?!!(meta.own[3]&&meta.own[4]&&meta.own[5]):p.w!==undefined?!!meta.own[p.w]:false}
+function grant(p){if(p.prem)meta.premium=1;else if(p.w==='all'){meta.own[3]=meta.own[4]=meta.own[5]=1}else if(p.w!==undefined)meta.own[p.w]=1;else meta.c+=p.c;saveMeta();showBest();renderShop();renderPay()}
+function buy(p){if(!TEST_PAY)return;grant(p)}
+function renderPay(){var el=document.getElementById('pay');el.innerHTML='';PACKS.forEach(function(p){var b=document.createElement('button');b.className='wb';b.style.fontSize='12px';b.style.minWidth='30%';b.textContent=packOwned(p)?(p.prem?TR('⭐ Премиум активен'):TR('✓ куплено: ')+p.t):p.t;b.disabled=packOwned(p);b.addEventListener('click',function(){buy(p)});el.appendChild(b)})}
+lsel();renderShop();renderDaily();renderPay();renderSkin();
+var sn=document.getElementById('sn');
+function ssel(){[].forEach.call(sn.children,function(b,i){b.setAttribute('aria-pressed',i===SN);b.style.outline=i===SN?'3px solid #fff':'none'})}
+SC.forEach(function(s,i){var b=document.createElement('button');b.className='wb';b.textContent=s.n;b.addEventListener('click',function(){SN=i;ssel();go.textContent=TR('Играть: ')+s.n});sn.appendChild(b)});
+ssel();
+var wb=document.getElementById('wp');
+var armed=-1,shortI=-1;
+function sel(){if(!wb)return;[].forEach.call(wb.children,function(b,i){var w=WP[i];b.setAttribute('aria-pressed',i===wi);b.style.outline=i===wi?'3px solid var(--accent)':'none';b.textContent=meta.own[i]?w.e+' '+w.n:(shortI===i?TR('Нужно ')+w.p+TR(' монет'):(armed===i?TR('Купить за ')+w.p+'?':'🔒 '+w.n+' · '+w.p))})}
+WP.forEach(function(w,i){var b=document.createElement('button');b.className='wb';b.style.minWidth='30%';b.addEventListener('click',function(){
+  shortI=-1;
+  if(meta.own[i]){wi=i;armed=-1}
+  else if(armed===i){if(meta.c>=w.p){meta.c-=w.p;meta.own[i]=1;saveMeta();wi=i;showBest();renderShop();armed=-1}else{shortI=i;armed=-1}}
+  else armed=i;
+  sel()});wb.appendChild(b)});
+sel();
+document.addEventListener('keydown',function(e){if(e.key>='1'&&e.key<='6'&&meta.own[+e.key-1]){wi=+e.key-1;sel()}});
+var mu=document.getElementById('mu');function tgl(){mute=!mute;mu.textContent=mute?'🔇':'🔊'}
+mu.addEventListener('click',tgl);mu.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();tgl()}});
+reset();requestAnimationFrame(loop);
+document.addEventListener('visibilitychange',function(){try{if(AC){document.hidden?AC.suspend():AC.resume()}}catch(e){}});
+}
+
+/* Язык и запуск. Внутри ВКонтакте (в адресе есть vk_app_id) подключается VK Bridge: реклама за вознаграждение и кнопка "Поделиться". */
+function initVK(){
+  function load(src,ok,bad){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=bad;document.head.appendChild(s)}
+  function ready(){
+    var B=window.vkBridge;if(!B)return;window.VKB=B;
+    try{B.send('VKWebAppInit').catch(function(){})}catch(e){}
+    var adReady=false;
+    function pre(){try{B.send('VKWebAppCheckNativeAds',{ad_format:'reward'}).then(function(r){adReady=!!(r&&r.result)}).catch(function(){adReady=false})}catch(e){}}
+    pre();setInterval(pre,8000);
+    window.ADS={show:function(ok,fail){
+      function show(){B.send('VKWebAppShowNativeAds',{ad_format:'reward',use_waterfall:true}).then(function(r2){adReady=false;pre();if(r2&&r2.result)ok();else fail()}).catch(function(){adReady=false;pre();fail()})}
+      if(adReady){show();return}
+      var tries=0;
+      (function wait(){B.send('VKWebAppCheckNativeAds',{ad_format:'reward'}).then(function(r){if(r&&r.result){adReady=true;show()}else if(++tries<5)setTimeout(wait,1200);else fail()}).catch(function(){fail()})})();
+    }};
+  }
+  load('https://cdn.jsdelivr.net/npm/@vkontakte/vk-bridge@2.15.0/dist/browser.min.js',ready,function(){
+    load('https://unpkg.com/@vkontakte/vk-bridge@2.15.0/dist/browser.min.js',ready,function(){})});
+}
+(function(){var l='ru',isVK=/[?&]vk_app_id=/.test(location.search);
+  try{var m=/[?&]vk_language=([a-z]+)/.exec(location.search);l=m?m[1]:(navigator.language||'ru').slice(0,2)}catch(e){}
+  window.LANG=['ru','be','kk','uz','ky','tg','uk'].indexOf(l)>=0?'ru':'en';
+  boot();
+  if(isVK)initVK();
+})();
+</script>
+
+
+</body></html>
